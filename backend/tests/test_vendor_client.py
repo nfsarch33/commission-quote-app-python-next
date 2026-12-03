@@ -527,7 +527,7 @@ class TestVendorClient:
         breaker = CircuitBreaker(failure_threshold=1, open_ms=10_000)
         client = VendorClient(
             base_url="http://vendor.test",
-            api_key="vendor-secret-key-16",
+            api_key="test-key-00000000",
             timeout_ms=70,
             max_retries=0,
             total_budget_ms=500,
@@ -571,7 +571,7 @@ class TestVendorClient:
 
         client = VendorClient(
             base_url="http://vendor.test",
-            api_key="vendor-secret-key-16",
+            api_key="test-key-00000000",
             timeout_ms=1000,
             max_retries=0,
             total_budget_ms=5000,

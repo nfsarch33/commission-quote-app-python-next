@@ -1,0 +1,3 @@
+# Synthetic test-only placeholder strings ("vendor-secret-key-16") in unit test fixtures
+4dd1c3471d1de52befed39fc8fc9a8e5a406c1f7:backend/tests/test_vendor_client.py:generic-api-key:558
+bb3a103de44fb5864e11e93180aec483f5f6db1c:backend/tests/test_vendor_client.py:generic-api-key:602
