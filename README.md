@@ -4,9 +4,7 @@
 [![CodeQL](https://github.com/nfsarch33/commission-quote-app-python-next/actions/workflows/codeql.yml/badge.svg?branch=main)](https://github.com/nfsarch33/commission-quote-app-python-next/actions/workflows/codeql.yml)
 [![Release](https://github.com/nfsarch33/commission-quote-app-python-next/actions/workflows/release.yml/badge.svg?branch=main)](https://github.com/nfsarch33/commission-quote-app-python-next/actions/workflows/release.yml)
 
-Generates loan commission quotes from a **Next.js 16 (React 19 + TypeScript)** frontend through a **Python 3.12 (FastAPI + Pydantic v2 + httpx)** Backend-for-Frontend (BFF) to a third-party vendor API, keeping the vendor API key strictly on the backend.
-
-> **Companion implementation (same OpenAPI 3.1 contract):** also implemented in **TypeScript (Node 24 / Express 5 BFF + React 18 / Vite SPA)** at [`nfsarch33/commission-quote-app`](https://github.com/nfsarch33/commission-quote-app) — sharing the identical [`contracts/openapi.yaml`](contracts/openapi.yaml) spec, resilience invariants, ≥95 % coverage floor, AI-coding CI guardrails, and AWS ECS Fargate Terraform architecture.
+Generates loan commission quotes from a **Next.js 16 (React 19 + TypeScript)** frontend through a **Python 3.12 (FastAPI + Pydantic v2 + httpx)** Backend-for-Frontend (BFF) to a simulated third-party vendor API, keeping the vendor API key strictly on the backend.
 
 ## Start here (pick one)
 
@@ -45,7 +43,7 @@ cd frontend && npm ci && BACKEND_BASE_URL=http://127.0.0.1:8000 npm run dev
 ### Verify all quality gates
 
 ```bash
-# 1. Backend (ruff + mypy strict + 172 pytest tests >=95% branch coverage + OpenAPI parity + pip-audit)
+# 1. Backend (ruff + mypy strict + 172 pytest tests 98.32% combined coverage + OpenAPI parity + pip-audit)
 cd backend && uv run ruff check . && uv run ruff format --check . && uv run mypy app && uv run pytest && uv run pip-audit
 
 # 2. Frontend (eslint + tsc + 107 Vitest tests >=95% all 4 metrics + OpenAPI parity + Next.js build + Playwright E2E)
@@ -56,7 +54,7 @@ python scripts/guardrails.py
 python scripts/mutation_gate.py
 ```
 
-## How it works (ELI5)
+## How it works (plain English)
 
 **What it does:** Turns three loan inputs into an exact commission quote while keeping the vendor API key locked inside the Python backend — never in the browser or Next.js client bundle.
 
@@ -65,7 +63,7 @@ python scripts/mutation_gate.py
 1. **You (the browser)** hand a loan slip to the **Next.js front desk** (`POST /api/quotes`). No secret ever touches your browser.
 2. **Next.js passes the slip through a locked internal hatch** (`BACKEND_BASE_URL`) to the **Python FastAPI BFF**, forwarding your tracking number (`x-request-id` + `traceparent`).
 3. **The Python BFF checks every number** against the shared contract (`contracts/openapi.yaml` + Pydantic v2), grabs the vault key (`api-key`), and calls the **pricing desk (Vendor API)**.
-4. **If the vendor hiccups or stalls**, Python retries up to twice with the same ticket number (`Idempotency-Key`) so you are never quoted twice. Five straight failures trip a 10-second circuit breaker.
+4. **If the vendor hiccups or stalls**, Python's own retries (up to 2, bounded by a total per-attempt `asyncio.timeout`) reuse one `Idempotency-Key` so retries of the same server call do not double-quote (clicking **Try again** in the UI starts a new request with a fresh key). Five straight vendor failures trip a 10-second circuit breaker.
 5. **The quote comes back** with `Cache-Control: no-store` while Python emits structured logs and CloudWatch EMF metrics.
 
 **Why it matters:** Frontend deploys never carry secrets, retries live in exactly one layer (no retry storms), and both Python and TypeScript stay locked to one OpenAPI 3.1 contract.
@@ -74,31 +72,37 @@ python scripts/mutation_gate.py
 flowchart LR
   Browser["Browser (React 19)"] -->|"POST /api/quotes\n(no api-key)"| Next["Next.js 16 Standalone (:3000)\nRuntime Route Proxy · /healthz"]
   Next -->|"POST /api/quotes\nx-request-id · traceparent"| BFF["Python FastAPI BFF (:8000)\nPydantic v2 · Retry · Breaker · EMF"]
-  BFF -->|"POST /v1/commission-quotes\napi-key + Idempotency-Key + traceparent"| Vendor["Vendor API (:8001 internal / HTTPS prod)\nSHA-256 Auth · 409/422 LRU · Integer Math"]
+  BFF -->|"POST /v1/commission-quotes\napi-key + Idempotency-Key + traceparent"| Vendor["Vendor API (:8001 internal / HTTPS prod)\nHMAC-SHA256 Auth · 409/422 LRU · Integer Math"]
 ```
 
 Full Mermaid diagrams (topology, sequence, co-located AWS Fargate): [`docs/architecture.md`](docs/architecture.md) · Interactive viewer: [`docs/architecture.html`](docs/architecture.html).
 
-## How this repo was built (7-stage TDD history)
+## Beyond the brief
 
-Run `git log --oneline --reverse` to inspect each verifiable stage in order:
+The core application is the Next.js form and runtime proxy (`frontend/`), the Python FastAPI BFF holding `api-key` (`backend/app/`), the mock vendor, and the core unit/integration test suites.
+
+Optional production extras included beyond a minimal take-home: AWS ECS Fargate Terraform (`infra/`, validated offline only), GHCR image release workflow (`.github/workflows/release.yml`), CodeQL SAST, automated guardrail and 8-mutant CI gates (`scripts/`), circuit breaker, lazy `boto3` Secrets Manager loader, and CloudWatch EMF metrics.
+
+## Repository history and structure
+
+The work was built iteratively with AI assistance, then reorganised into reviewable stages (design, contract, stubs, tests, implementation, CI, and follow-up fixes). The stage commits show the structure of the codebase, not the chronological order the work was originally done in.
 
 1. **Designs & architecture** — diagrams, interactive HTML viewer, ADRs, and operations runbook.
-2. **Contract (API)** — canonical OpenAPI 3.1.0 spec (`contracts/openapi.yaml`), `openapi-typescript` frontend types, Pydantic v2 models, and Zod 4 validators.
-3. **Stubs, servers & mocks** — compilable FastAPI BFF/vendor stubs and Next.js proxy/UI stubs (`mypy`, `ruff`, `tsc` green).
-4. **Tests (TDD RED)** — 15 backend pytest modules and 13 frontend Vitest suites written before implementation (proven failing against stubs).
-5. **Implementation (TDD GREEN)** — full Python FastAPI BFF, mock vendor, and Next.js frontend passing **172 backend + 107 frontend tests** at **≥95 %** coverage.
-6. **Test validation & CI/CD** — Playwright E2E, multi-stage non-root Dockerfiles, 3-service compose, co-located AWS ECS Fargate Terraform, AI guardrails, 8-mutant cross-stack gate, CodeQL, and SHA-pinned Actions.
-7. **Bug fixes & doc polish** — container CVE/UID hardening, live CI/CodeQL/gitleaks fixes, diagram fixes, ADR-006, and ELI5 / ADHD-friendly documentation.
+2. **Contract (API)** — OpenAPI 3.1.0 spec (`contracts/openapi.yaml`), `openapi-typescript` frontend types, Pydantic v2 models, and Zod 4 validators.
+3. **Stubs & server shells** — compilable FastAPI BFF/vendor stubs and Next.js proxy/UI stubs.
+4. **Test suites** — 15 backend pytest modules and 13 frontend Vitest suites.
+5. **Implementation** — Python FastAPI BFF, mock vendor, and Next.js frontend.
+6. **Validation & CI/CD** — Playwright E2E, non-root Dockerfiles, 3-service compose, AWS ECS Fargate Terraform, guardrails, 8-mutant gate, CodeQL, and SHA-pinned Actions.
+7. **Fixes & plain-English docs** — container CVE/UID hardening, total `asyncio.timeout`, `try/finally` half-open probe release, local-only `/readyz`, live CI/CodeQL/diagram fixes, ADR-006, and plain-English documentation.
 
-## Quality and production bar
+## Quality and verified checks
 
 | Layer | Verified result |
 |---|---|
-| **Python backend (`backend/`)** | **172 passed** (`1` Linux-only SIGTERM test skipped on Windows), **99.04 % lines / 95.28 % branches / 98.35 % combined** (`--cov-fail-under=95`), `ruff` + strict `mypy` clean, `pip-audit` **0 vulnerabilities** |
+| **Python backend (`backend/`)** | **172 passed** (`1` Linux-only SIGTERM test skipped on Windows), **99.02 % lines / 95.15 % branches / 98.32 % combined** (`--cov-fail-under=95`), `ruff` + strict `mypy` clean, `pip-audit` **0 vulnerabilities** |
 | **Next.js frontend (`frontend/`)** | **107 passed**, **100 % lines / 100 % statements / 100 % functions / 98.78 % branches** (95 % gate), ESLint + `tsc --noEmit` + Next.js 16.5.0 build pass, `npm audit` **0 vulnerabilities**, **3/3 Playwright Chromium E2E** |
-| **Containers & live E2E** | Both multi-stage non-root images built (`uid=10001(appuser)` & `uid=1001(nextjs)`), `hadolint` clean, 0 HIGH/CRITICAL Trivy image CVEs, live 3-container quote verified end to end |
-| **Contract-first & AI CI gates** | Canonical OpenAPI 3.1 contract (`contracts/openapi.yaml`) drives `frontend/src/generated/openapi.ts` + FastAPI/Pydantic parity tests, `scripts/guardrails.py` (codegen drift, zero suppressions/stubs/skipped tests, browser secret-boundary), `scripts/mutation_gate.py` (**8/8** cross-stack mutants killed), and SHA-pinned **CodeQL** (`python` + `javascript-typescript`) |
+| **Containers & live E2E** | Both multi-stage non-root images built (`10001:10001` & `1001:1001`), `hadolint` clean, 0 HIGH/CRITICAL Trivy image CVEs, live 3-container quote verified end to end |
+| **Contract-first & AI CI gates** | Canonical OpenAPI 3.1 contract (`contracts/openapi.yaml`) drives `frontend/src/generated/openapi.ts` + FastAPI/Pydantic parity tests, `scripts/guardrails.py` (codegen drift, zero suppressions/stubs/skipped tests, browser bundle boundary), `scripts/mutation_gate.py` (**8/8** cross-stack mutants killed), and SHA-pinned **CodeQL** (`python` + `javascript-typescript`) |
 | **CI/CD & AWS Terraform** | SHA-pinned GitHub Actions (`ci.yml`, `codeql.yml`, `release.yml`, `actionlint` clean), Dependabot (`uv`, `npm`, `docker`, `github-actions`), AWS ECS Fargate co-located task Terraform under `infra/` (`terraform fmt/validate` + `trivy config/fs` **0 HIGH/CRITICAL**) |
 
 ## API error contract
@@ -119,25 +123,30 @@ Every non-2xx response returns `{ "error": { "code", "message", "requestId", "de
 
 ```text
 contracts/    openapi.yaml                    Canonical OpenAPI 3.1.0 API & error contract
-scripts/      guardrails.py,                  Codegen drift, anti-shortcut, built-bundle secret scan,
+scripts/      guardrails.py,                  Codegen drift, anti-shortcut, built-bundle boundary scan,
               mutation_gate.py                and 8-mutant cross-stack CI smoke gate
 backend/
   app/        bff.py, vendor.py, vendor_client.py, circuit_breaker.py, contracts.py,
               config.py, correlation.py, errors.py, health.py, logging.py, metrics.py,
               secrets.py (lazy boto3 Secrets Manager), main.py
-  tests/      15 pytest modules (172 tests, >=95% branch coverage + OpenAPI parity)
-  Dockerfile  Multi-stage Python 3.12-slim + uv (--extra aws), non-root appuser
+  tests/      15 pytest modules (172 tests, 98.32% combined coverage + OpenAPI parity)
+  Dockerfile  Multi-stage Python 3.12-slim + uv (--extra aws), non-root 10001:10001
 frontend/
   src/generated/ openapi.ts                   Generated from contracts/openapi.yaml (never hand-edited)
   src/app/    page.tsx, layout.tsx, healthz/route.ts, api/quotes/route.ts (runtime proxy)
   src/components/ QuoteWorkbench, QuoteForm, QuoteResult, ErrorBanner, ErrorBoundary
   src/lib/    validation.ts (Zod 4), api.ts (15s timeout), format.ts (AUD), contract.test.ts
   e2e/        quote.spec.ts (Playwright Chromium)
-  Dockerfile  Multi-stage Node 24 Alpine standalone Next.js, non-root nextjs
+  Dockerfile  Multi-stage Node 24 Alpine standalone Next.js, non-root 1001:1001
 infra/        AWS ECS Fargate co-located task + TLS 1.3 ALB + KMS Secrets/Logs + EMF alarms
 docs/         architecture.md, architecture.html, operations.md, decisions.md
 ```
 
+<!-- FOUNDER: confirm or edit before sending -->
 ## How I used AI
 
-I used AI coding assistants as an architecture, TDD, and verification partner: defining one canonical OpenAPI 3.1 contract first, building the Python FastAPI backend and Next.js frontend under strict TDD with 95 % coverage gates and cross-stack mutation testing, then verifying containers, SHA-pinned CI/CD, AI guardrails, offline-validated AWS Terraform, and operational docs. I directed all design decisions, ran every quality, security, and container check locally, and own every line of code.
+AI coding agents wrote most of the Python backend, Next.js frontend, tests, CI workflows, Terraform configuration, and documentation under my direction. I set the architecture boundaries (Next.js runtime proxy, Python FastAPI BFF holding the vendor key, shared OpenAPI 3.1 contract, retry/timeout/idempotency rules, and 95 % test coverage), prompted independent reviews, and reviewed the resulting design and trade-offs. Production extras listed under **Beyond the brief** were added with AI assistance to illustrate full-stack deployment patterns.
+
+---
+
+*Companion implementation: a TypeScript (Node/Express 5 + React 18) version sharing the same OpenAPI 3.1 contract lives at [`nfsarch33/commission-quote-app`](https://github.com/nfsarch33/commission-quote-app).*
