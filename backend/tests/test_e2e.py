@@ -50,7 +50,7 @@ class TestBffAndVendorEndToEnd:
             transport=httpx.ASGITransport(app=vendor_app),
             sleep=_no_sleep,
         )
-        health_state = HealthState(vendor_probe=vendor_client.check_health)
+        health_state = HealthState()
         stream = io.StringIO()
         bff_app = create_bff_app(
             vendor_client=vendor_client,
@@ -73,7 +73,7 @@ class TestBffAndVendorEndToEnd:
             await vendor_client.aclose()
 
         assert r_ready.status_code == 200
-        assert r_ready.json() == {"status": "ready", "vendor": "reachable"}
+        assert r_ready.json() == {"status": "ready"}
 
         assert r_quote.status_code == 200
         data = r_quote.json()

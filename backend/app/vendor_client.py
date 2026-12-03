@@ -71,7 +71,6 @@ class VendorClient:
     ) -> None:
         clean_base = base_url.rstrip("/")
         self._quote_url = f"{clean_base}/v1/commission-quotes"
-        self._health_url = f"{clean_base}/healthz"
         self._api_key = api_key
         self._timeout_s = timeout_ms / 1000.0
         self._max_retries = max_retries
@@ -226,16 +225,3 @@ class VendorClient:
         finally:
             if not breaker_settled and self._breaker is not None:
                 self._breaker.release_probe()
-
-    async def check_health(self) -> bool:
-        """Probe vendor /healthz with our api-key without throwing."""
-        try:
-            async with self._client.stream(
-                "GET",
-                self._health_url,
-                headers={"api-key": self._api_key},
-                timeout=min(self._timeout_s, 2.0),
-            ) as res:
-                return res.status_code == 200
-        except httpx.HTTPError:
-            return False

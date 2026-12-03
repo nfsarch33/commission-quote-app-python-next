@@ -49,8 +49,6 @@ class QuoteVendor(Protocol):
         traceparent: str | None = None,
     ) -> VendorCallResult: ...
 
-    async def check_health(self) -> bool: ...
-
 
 def _reject_json_constant(token: str) -> None:
     raise ValueError(f"Unsupported JSON constant: {token}")
@@ -172,7 +170,7 @@ def create_bff_app(
     clock: Callable[[], float] = time.monotonic,
 ) -> FastAPI:
     log = logger or logging.getLogger("app.bff")
-    state = health_state or HealthState(vendor_probe=vendor_client.check_health, clock=clock)
+    state = health_state or HealthState()
 
     app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
     app.add_middleware(

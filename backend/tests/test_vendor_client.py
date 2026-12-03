@@ -443,32 +443,7 @@ class TestVendorClient:
         assert fast_fail.value.attempts == 0
         assert fast_fail.value.retry_after == 10
 
-    async def test_check_health_probes_vendor_healthz_with_api_key(self) -> None:
-        seen_headers: list[dict[str, str]] = []
-        responses = iter([httpx.Response(200, json={"status": "ok"}), httpx.Response(503)])
-
-        def handler(request: httpx.Request) -> httpx.Response:
-            assert str(request.url) == "http://vendor.test/healthz"
-            seen_headers.append(dict(request.headers))
-            return next(responses)
-
-        client = VendorClient(
-            base_url="http://vendor.test",
-            api_key="vendor-secret-key-16",
-            timeout_ms=1000,
-            max_retries=0,
-            total_budget_ms=5000,
-            transport=httpx.MockTransport(handler),
-        )
-        try:
-            assert await client.check_health() is True
-            assert await client.check_health() is False
-        finally:
-            await client.aclose()
-
-        assert seen_headers[0]["api-key"] == "vendor-secret-key-16"
-
-    async def test_check_health_returns_false_on_network_error_and_breaker_probe_releases_on_4xx(
+    async def test_breaker_probe_releases_on_4xx_and_bad_response(
         self,
     ) -> None:
         clock = _FakeClock()
@@ -497,13 +472,11 @@ class TestVendorClient:
         assert exc_401.value.kind == "rejected"
         assert breaker.allow_request() is None
 
-        # Also test bad_response releasing half-open probe, NaN JSON, and health network error.
+        # Also test bad_response releasing half-open probe on NaN JSON.
         breaker.record_failure()
         clock.advance(5.0)
 
-        def return_nan_or_err(request: httpx.Request) -> httpx.Response:
-            if request.url.path == "/healthz":
-                raise httpx.ConnectError("down")
+        def return_nan(_request: httpx.Request) -> httpx.Response:
             return httpx.Response(
                 200,
                 content=b'{"quoteId":"q1","commissionRate":NaN,"totalCommission":1}',
@@ -517,13 +490,12 @@ class TestVendorClient:
             max_retries=0,
             total_budget_ms=5000,
             breaker=breaker,
-            transport=httpx.MockTransport(return_nan_or_err),
+            transport=httpx.MockTransport(return_nan),
             clock=clock,
         )
         try:
             with pytest.raises(VendorError) as exc_nan:
                 await client_nan.get_quote(VALID_REQ, request_id="r-probe-nan")
-            assert await client_nan.check_health() is False
         finally:
             await client_nan.aclose()
         assert exc_nan.value.kind == "bad_response"

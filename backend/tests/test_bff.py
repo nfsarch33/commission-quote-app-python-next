@@ -53,9 +53,6 @@ class _StubVendor:
             raise self.error
         return self.result
 
-    async def check_health(self) -> bool:
-        return self.healthy
-
 
 def _assert_security_headers(res: httpx.Response) -> None:
     assert res.headers["cache-control"] == "no-store"
@@ -284,7 +281,7 @@ class TestBffErrorResponses:
             breaker=CircuitBreaker(),
             transport=httpx.MockTransport(lambda _r: httpx.Response(200, json={"status": "ok"})),
         )
-        health_state = HealthState(vendor_probe=vendor_client.check_health)
+        health_state = HealthState()
         app = create_bff_app(vendor_client=vendor_client, health_state=health_state)
 
         transport = httpx.ASGITransport(app=app)
@@ -302,7 +299,7 @@ class TestBffErrorResponses:
         _assert_security_headers(r_health)
 
         assert r_ready.status_code == 200
-        assert r_ready.json() == {"status": "ready", "vendor": "reachable"}
+        assert r_ready.json() == {"status": "ready"}
         _assert_security_headers(r_ready)
 
         assert r_draining.status_code == 503

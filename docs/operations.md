@@ -39,7 +39,7 @@
 |---|---|---|
 | Next.js frontend | `GET /healthz` | Always `200 {"status":"ok"}` (`Cache-Control: no-store`), ALB target health check |
 | Python BFF | `GET /healthz` | Always `200 {"status":"ok"}` — never calls vendor |
-| Python BFF | `GET /readyz` | `200 {"status":"ready","vendor":"reachable"\|"unreachable"}`; `503` while draining on `SIGTERM` |
+| Python BFF | `GET /readyz` | Local-only: `200 {"status":"ready"}`; `503` while draining on `SIGTERM` (never probes vendor) |
 | Mock vendor | `GET /healthz` | `200 {"status":"ok"}` behind `api-key` (`401` without key) |
 
 ## 3. CloudWatch Logs Insights & EMF metrics

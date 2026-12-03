@@ -80,7 +80,7 @@ def build_bff_runtime(
         total_budget_ms=settings.vendor_total_budget_ms,
         breaker=breaker,
     )
-    health_state = HealthState(vendor_probe=vendor_client.check_health)
+    health_state = HealthState()
     app = create_bff_app(
         vendor_client=vendor_client,
         health_state=health_state,

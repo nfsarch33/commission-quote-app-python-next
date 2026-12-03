@@ -25,9 +25,6 @@ class _StubVendor:
     ) -> Any:
         raise AssertionError("Not called during schema inspection")
 
-    async def check_health(self) -> bool:
-        return True
-
 
 def _load_spec() -> dict[str, Any]:
     raw = CONTRACT_PATH.read_text(encoding="utf-8")
