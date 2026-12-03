@@ -1,0 +1,258 @@
+:root {
+  --ink: #1a1c1e;
+  --ink-soft: #55595e;
+  --paper: #ffffff;
+  --line: #c9ccd0;
+  --field-bg: #ffffff;
+  --accent: #0b4f8a;
+  --accent-ink: #ffffff;
+  --error-bg: #fdf1f0;
+  --error-line: #d9a09a;
+  --error-ink: #7d1d14;
+  --focus: #0b4f8a;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  background: var(--paper);
+  color: var(--ink);
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  font-size: 1rem;
+  line-height: 1.5;
+}
+
+.app-shell {
+  max-width: 40rem;
+  margin: 0 auto;
+  padding: 2.5rem 1.25rem 4rem;
+}
+
+.skip-link {
+  position: absolute;
+  left: -999px;
+  top: 0;
+  background: var(--paper);
+  color: var(--accent);
+  padding: 0.5rem 1rem;
+  border: 2px solid var(--accent);
+}
+
+.skip-link:focus {
+  left: 0.5rem;
+  top: 0.5rem;
+  z-index: 10;
+}
+
+.page__header h1 {
+  font-size: 1.75rem;
+  line-height: 1.2;
+  margin: 0 0 0.5rem;
+}
+
+.page__intro {
+  color: var(--ink-soft);
+  margin: 0 0 2rem;
+}
+
+.workbench {
+  display: grid;
+  gap: 1.5rem;
+}
+
+.quote-form {
+  display: grid;
+  gap: 1.25rem;
+  max-width: 28rem;
+}
+
+.field {
+  display: grid;
+  gap: 0.3rem;
+}
+
+.field label {
+  font-weight: 600;
+}
+
+.field input,
+.field select {
+  font: inherit;
+  color: inherit;
+  background: var(--field-bg);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  padding: 0.55rem 0.65rem;
+  width: 100%;
+}
+
+.field select {
+  min-height: 2.6rem;
+}
+
+.field input:focus-visible,
+.field select:focus-visible,
+.button:focus-visible,
+.skip-link:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 1px;
+}
+
+.field input[aria-invalid="true"],
+.field select[aria-invalid="true"] {
+  border-color: var(--error-ink);
+  border-width: 2px;
+}
+
+.field__error {
+  margin: 0;
+  color: var(--error-ink);
+  font-size: 0.9rem;
+}
+
+.button {
+  font: inherit;
+  font-weight: 600;
+  background: var(--accent);
+  color: var(--accent-ink);
+  border: 1px solid var(--accent);
+  border-radius: 4px;
+  padding: 0.6rem 1.4rem;
+  cursor: pointer;
+  justify-self: start;
+  min-width: 9rem;
+}
+
+.button:hover:not(:disabled) {
+  background: #093f6e;
+}
+
+.button:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+.button--secondary {
+  background: var(--paper);
+  color: var(--accent);
+}
+
+.button--secondary:hover:not(:disabled) {
+  background: #eef3f8;
+}
+
+.quote-result,
+.error-banner,
+.error-page {
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 1.25rem 1.5rem;
+}
+
+.quote-result h2 {
+  margin: 0 0 1rem;
+  font-size: 1.25rem;
+}
+
+.quote-result__details {
+  margin: 0;
+  display: grid;
+  gap: 0.6rem;
+}
+
+.quote-result__row {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.quote-result__row dt {
+  color: var(--ink-soft);
+}
+
+.quote-result__row dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+
+.quote-result__total {
+  font-size: 1.35rem;
+  font-weight: 700;
+}
+
+.error-banner {
+  background: var(--error-bg);
+  border-color: var(--error-line);
+  color: var(--error-ink);
+  display: grid;
+  gap: 0.5rem;
+  justify-items: start;
+}
+
+.error-banner__message {
+  margin: 0;
+  font-weight: 600;
+}
+
+.error-banner__reference {
+  margin: 0;
+  font-size: 0.9rem;
+}
+
+.error-banner__reference code {
+  overflow-wrap: anywhere;
+}
+
+.error-banner .button {
+  background: var(--error-ink);
+  border-color: var(--error-ink);
+}
+
+.error-banner .button:hover:not(:disabled) {
+  background: #5f130c;
+}
+
+.error-page {
+  background: var(--error-bg);
+  border-color: var(--error-line);
+  color: var(--error-ink);
+}
+
+.error-page h2 {
+  margin: 0 0 0.5rem;
+}
+
+.error-page p {
+  margin: 0 0 1rem;
+}
+
+.error-page__actions {
+  display: flex;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+
+@media (max-width: 480px) {
+  .app-shell {
+    padding: 1.5rem 1rem 3rem;
+  }
+
+  .quote-result__row {
+    flex-direction: column;
+    gap: 0.1rem;
+  }
+
+  .quote-result__row dd {
+    text-align: left;
+  }
+}
