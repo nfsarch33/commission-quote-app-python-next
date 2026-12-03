@@ -8,6 +8,7 @@ import hmac
 import json
 import logging
 import random
+import secrets
 import uuid
 from collections import OrderedDict
 from collections.abc import Awaitable, Callable
@@ -37,15 +38,18 @@ _VENDOR_SECURITY_HEADERS: tuple[tuple[bytes, bytes], ...] = (
 )
 
 
-def _sha256_digest(value: str) -> bytes:
-    return hashlib.sha256(value.encode("utf-8")).digest()
+_AUTH_HMAC_KEY = secrets.token_bytes(32)
+
+
+def _hmac_digest(value: str) -> bytes:
+    return hmac.new(_AUTH_HMAC_KEY, value.encode("utf-8"), hashlib.sha256).digest()
 
 
 def is_valid_api_key(provided: str | None, expected: str) -> bool:
-    """Compare SHA-256 digests in constant time so length and prefix never leak."""
+    """Compare keyed HMAC-SHA256 digests in constant time so length and prefix never leak."""
     if not provided:
         return False
-    return hmac.compare_digest(_sha256_digest(provided), _sha256_digest(expected))
+    return hmac.compare_digest(_hmac_digest(provided), _hmac_digest(expected))
 
 
 def _vendor_error(

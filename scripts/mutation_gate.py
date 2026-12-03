@@ -33,7 +33,7 @@ MUTANTS: tuple[Mutant, ...] = (
     Mutant(
         mutant_id="BE-M1-auth-bypass",
         file_path=ROOT / "backend" / "app" / "vendor.py",
-        old="return hmac.compare_digest(_sha256_digest(provided), _sha256_digest(expected))",
+        old="return hmac.compare_digest(_hmac_digest(provided), _hmac_digest(expected))",
         new="return True",
         cwd=ROOT / "backend",
         cmd=["uv", "run", "pytest", "-o", "addopts=", "tests/test_vendor.py", "-q"],

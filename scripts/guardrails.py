@@ -137,7 +137,7 @@ def check_tests_not_skipped(failures: list[str]) -> int:
     return len(py_tests) + len(ts_tests)
 
 
-def check_browser_secret_boundary(failures: list[str]) -> int:
+def check_browser_bundle_boundary(failures: list[str]) -> int:
     client_files = [
         p
         for p in (
@@ -161,7 +161,7 @@ def main() -> int:
     check_openapi_codegen_drift(failures)
     py_count, ts_count = check_production_source(failures)
     test_count = check_tests_not_skipped(failures)
-    static_count = check_browser_secret_boundary(failures)
+    static_count = check_browser_bundle_boundary(failures)
 
     if failures:
         print("AI-coding guardrails FAILED:", file=sys.stderr)
