@@ -27,15 +27,18 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     BFF_PORT=8000 \
     VENDOR_PORT=8000
 
-RUN groupadd --system --gid 10001 appgroup \
+RUN apt-get update \
+    && apt-get upgrade -y --no-install-recommends \
+    && rm -rf /var/lib/apt/lists/* \
+    && groupadd --system --gid 10001 appgroup \
     && useradd --system --uid 10001 --gid appgroup --no-create-home appuser
 
 WORKDIR /app
 
-COPY --from=builder --chown=appuser:appgroup /app/.venv /app/.venv
-COPY --from=builder --chown=appuser:appgroup /app/app /app/app
+COPY --from=builder --chown=10001:10001 /app/.venv /app/.venv
+COPY --from=builder --chown=10001:10001 /app/app /app/app
 
-USER appuser
+USER 10001:10001
 
 EXPOSE 8000
 
