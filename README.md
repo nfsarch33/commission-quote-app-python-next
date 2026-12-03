@@ -142,7 +142,6 @@ infra/        AWS ECS Fargate co-located task + TLS 1.3 ALB + KMS Secrets/Logs +
 docs/         architecture.md, architecture.html, operations.md, decisions.md
 ```
 
-<!-- FOUNDER: confirm or edit before sending -->
 ## How I used AI
 
 AI coding agents wrote most of the Python backend, Next.js frontend, tests, CI workflows, Terraform configuration, and documentation under my direction. I set the architecture boundaries (Next.js runtime proxy, Python FastAPI BFF holding the vendor key, shared OpenAPI 3.1 contract, retry/timeout/idempotency rules, and 95 % test coverage), prompted independent reviews, and reviewed the resulting design and trade-offs. Production extras listed under **Beyond the brief** were added with AI assistance to illustrate full-stack deployment patterns.
