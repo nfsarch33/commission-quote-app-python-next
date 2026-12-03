@@ -1,7 +1,18 @@
-export function formatAud(_value: number): string {
-  return "";
+const audFormatter = new Intl.NumberFormat("en-AU", {
+  style: "currency",
+  currency: "AUD",
+});
+
+const commissionRateFormatter = new Intl.NumberFormat("en-AU", {
+  style: "percent",
+  minimumFractionDigits: 2,
+  maximumFractionDigits: 2,
+});
+
+export function formatAud(value: number): string {
+  return audFormatter.format(value);
 }
 
-export function formatCommissionRate(_rate: number): string {
-  return "";
+export function formatCommissionRate(rate: number): string {
+  return commissionRateFormatter.format(rate);
 }
