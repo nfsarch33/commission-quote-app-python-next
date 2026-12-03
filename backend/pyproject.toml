@@ -18,7 +18,7 @@ aws = [
 
 [dependency-groups]
 dev = [
-    "mypy>=1.14.0,<2.0.0",
+    "mypy>=1.14.0,<3.0.0",
     "pip-audit>=2.8.0,<3.0.0",
     "pytest>=9.0.3,<10.0.0",
     "pytest-asyncio>=1.0.0,<2.0.0",
