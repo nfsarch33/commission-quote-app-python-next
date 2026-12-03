@@ -50,6 +50,8 @@
     .dim { opacity: 0.22; }
     .path-bar { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 0.75rem; align-items: center; }
     .path-bar span { font-size: 0.85rem; color: var(--muted); font-weight: 600; }
+    .legend { display: flex; flex-wrap: wrap; gap: 1rem; margin-top: 1rem; padding-top: 0.75rem; border-top: 1px solid var(--border); font-size: 0.85rem; color: var(--muted); }
+    .swatch { display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: 0.35rem; vertical-align: middle; }
     .callout { margin-top: 1rem; padding: 0.75rem 1rem; border-left: 4px solid var(--accent); background: var(--surface-alt); border-radius: 0 6px 6px 0; font-size: 0.9rem; }
   </style>
 </head>
@@ -175,7 +177,7 @@
             <line class="edge-warn" x1="860" y1="266" x2="584" y2="266" marker-end="url(#a2)" />
             <text class="t-sub" x="720" y="259" text-anchor="middle">4b. 503 Retry-After: 1 / 409 / 2s timeout</text>
             <line class="edge-warn" x1="580" y1="302" x2="856" y2="302" marker-end="url(#a2)" />
-            <text class="t-sub" x="718" y="295" text-anchor="middle">5. Backoff (<=2s) -> Retry SAME Key=K</text>
+            <text class="t-sub" x="718" y="295" text-anchor="middle">5. Backoff (&lt;=2s) -> Retry SAME Key=K</text>
             <line class="edge-ok" x1="860" y1="336" x2="94" y2="336" marker-end="url(#a2)" />
             <text class="t-sub" x="475" y="329" text-anchor="middle">6. 200 replayed quote (identical quoteId)</text>
           </g>
@@ -189,60 +191,67 @@
 
     <section class="panel" id="panel-aws" role="tabpanel" aria-labelledby="tab-aws" hidden>
       <div class="diagram-scroll">
-        <svg viewBox="0 0 980 340" role="img" aria-labelledby="t3 d3">
+        <svg viewBox="0 0 1040 340" role="img" aria-labelledby="t3 d3">
           <title id="t3">Co-located AWS ECS Fargate Topology</title>
           <desc id="d3">Public TLS 1.3 ALB routes to private ECS Fargate tasks containing co-located Next.js frontend and Python BFF containers with KMS-encrypted Secrets Manager and CloudWatch EMF alarms.</desc>
           <defs><marker id="a3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="currentColor" /></marker></defs>
 
-          <rect class="group-box" x="15" y="18" width="665" height="300" />
+          <rect class="group-box" x="15" y="18" width="710" height="300" />
           <text class="t-group" x="32" y="42">EXISTING VPC (MULTI-AZ)</text>
 
-          <rect class="node-accent" x="36" y="80" width="205" height="110" />
-          <text class="t-title" x="138" y="110" text-anchor="middle">Public ALB (2+ AZs)</text>
-          <text class="t-sub" x="138" y="130" text-anchor="middle">TLS 1.3 :443 · :80 -> 301</text>
-          <text class="t-sub" x="138" y="148" text-anchor="middle">drop_invalid_header_fields</text>
-          <text class="t-sub" x="138" y="166" text-anchor="middle">Health check: /healthz</text>
+          <rect class="node-accent" x="34" y="80" width="196" height="110" />
+          <text class="t-title" x="132" y="110" text-anchor="middle">Public ALB (2+ AZs)</text>
+          <text class="t-sub" x="132" y="130" text-anchor="middle">TLS 1.3 :443 · :80 -> 301</text>
+          <text class="t-sub" x="132" y="148" text-anchor="middle">drop_invalid_header_fields</text>
+          <text class="t-sub" x="132" y="166" text-anchor="middle">Health check: /healthz</text>
 
-          <rect class="group-box" x="285" y="54" width="372" height="244" />
-          <text class="t-group" x="302" y="76">FARGATE TASK (PRIVATE SUBNETS, 2..4)</text>
+          <rect class="group-box" x="268" y="54" width="436" height="244" />
+          <text class="t-group" x="286" y="76">FARGATE TASK (PRIVATE SUBNETS, 2..4)</text>
 
-          <rect class="node-ok" x="304" y="92" width="152" height="186" />
-          <text class="t-title" x="380" y="122" text-anchor="middle">Next.js (:3000)</text>
-          <text class="t-sub" x="380" y="144" text-anchor="middle">USER nextjs</text>
-          <text class="t-sub" x="380" y="162" text-anchor="middle">Read-only FS</text>
-          <text class="t-sub" x="380" y="180" text-anchor="middle">dependsOn:</text>
-          <text class="t-sub" x="380" y="196" text-anchor="middle">bff HEALTHY</text>
+          <rect class="node-ok" x="286" y="92" width="150" height="186" />
+          <text class="t-title" x="361" y="122" text-anchor="middle">Next.js (:3000)</text>
+          <text class="t-sub" x="361" y="144" text-anchor="middle">USER 1001:1001</text>
+          <text class="t-sub" x="361" y="162" text-anchor="middle">Read-only FS</text>
+          <text class="t-sub" x="361" y="180" text-anchor="middle">dependsOn:</text>
+          <text class="t-sub" x="361" y="196" text-anchor="middle">bff HEALTHY</text>
 
-          <rect class="node-warn" x="488" y="92" width="152" height="186" />
-          <text class="t-title" x="564" y="122" text-anchor="middle">Python BFF (:8000)</text>
-          <text class="t-sub" x="564" y="144" text-anchor="middle">USER appuser</text>
-          <text class="t-sub" x="564" y="162" text-anchor="middle">Read-only FS</text>
-          <text class="t-sub" x="564" y="180" text-anchor="middle">LOG_FORMAT=emf</text>
-          <text class="t-sub" x="564" y="196" text-anchor="middle">stopTimeout=15s</text>
+          <rect class="node-warn" x="536" y="92" width="150" height="186" />
+          <text class="t-title" x="611" y="122" text-anchor="middle">Python BFF (:8000)</text>
+          <text class="t-sub" x="611" y="144" text-anchor="middle">USER 10001:10001</text>
+          <text class="t-sub" x="611" y="162" text-anchor="middle">Read-only FS</text>
+          <text class="t-sub" x="611" y="180" text-anchor="middle">LOG_FORMAT=emf</text>
+          <text class="t-sub" x="611" y="196" text-anchor="middle">stopTimeout=15s</text>
 
-          <rect class="node-err" x="720" y="30" width="242" height="82" />
-          <text class="t-title" x="841" y="56" text-anchor="middle">Secrets Manager + KMS</text>
-          <text class="t-sub" x="841" y="76" text-anchor="middle">ECS secrets + task boto3 role</text>
-          <text class="t-sub" x="841" y="93" text-anchor="middle">Secret never in TF state</text>
+          <rect class="node-err" x="774" y="30" width="248" height="82" />
+          <text class="t-title" x="898" y="56" text-anchor="middle">Secrets Manager + KMS</text>
+          <text class="t-sub" x="898" y="76" text-anchor="middle">ECS secrets + task boto3 role</text>
+          <text class="t-sub" x="898" y="93" text-anchor="middle">Secret never in TF state</text>
 
-          <rect class="node-warn" x="720" y="132" width="242" height="82" />
-          <text class="t-title" x="841" y="158" text-anchor="middle">CloudWatch Logs + EMF</text>
-          <text class="t-sub" x="841" y="178" text-anchor="middle">M-of-N alarms (2/3 mins) + p95</text>
-          <text class="t-sub" x="841" y="195" text-anchor="middle">4-widget operational dashboard</text>
+          <rect class="node-warn" x="774" y="132" width="248" height="82" />
+          <text class="t-title" x="898" y="158" text-anchor="middle">CloudWatch Logs + EMF</text>
+          <text class="t-sub" x="898" y="178" text-anchor="middle">M-of-N alarms (2/3 mins) + p95</text>
+          <text class="t-sub" x="898" y="195" text-anchor="middle">4-widget operational dashboard</text>
 
-          <rect class="node-rect" x="720" y="234" width="242" height="72" />
-          <text class="t-title" x="841" y="262" text-anchor="middle">External Vendor API (HTTPS)</text>
-          <text class="t-sub" x="841" y="282" text-anchor="middle">Outbound TCP/443 via NAT</text>
+          <rect class="node-rect" x="774" y="234" width="248" height="72" />
+          <text class="t-title" x="898" y="262" text-anchor="middle">External Vendor API (HTTPS)</text>
+          <text class="t-sub" x="898" y="282" text-anchor="middle">Outbound TCP/443 via NAT</text>
 
-          <path class="edge-ok" d="M 241 135 L 300 135" marker-end="url(#a3)" />
-          <path class="edge-ok" d="M 456 165 L 484 165" marker-end="url(#a3)" />
-          <text class="t-sub" x="470" y="155" text-anchor="middle">127.0.0.1</text>
-          <path class="edge-err" d="M 720 71 L 644 120" marker-end="url(#a3)" />
-          <path class="edge-warn" d="M 640 165 L 716 173" marker-end="url(#a3)" />
-          <path class="edge" d="M 640 210 L 690 210 L 690 270 L 716 270" marker-end="url(#a3)" />
+          <path class="edge-ok" d="M 230 135 L 284 135" marker-end="url(#a3)" />
+          <path class="edge-ok" d="M 436 165 L 534 165" marker-end="url(#a3)" />
+          <text class="t-sub" x="485" y="153" text-anchor="middle">127.0.0.1:8000</text>
+          <path class="edge-err" d="M 774 71 L 690 120" marker-end="url(#a3)" />
+          <path class="edge-warn" d="M 686 165 L 770 173" marker-end="url(#a3)" />
+          <path class="edge" d="M 686 210 L 742 210 L 742 270 L 770 270" marker-end="url(#a3)" />
         </svg>
       </div>
     </section>
+
+    <div class="legend" aria-label="Color legend">
+      <span><i class="swatch" style="background: var(--accent)"></i>Proxy / Ingress</span>
+      <span><i class="swatch" style="background: var(--ok)"></i>Healthy / Success</span>
+      <span><i class="swatch" style="background: var(--warn)"></i>BFF / Retry / Telemetry</span>
+      <span><i class="swatch" style="background: var(--err)"></i>Auth / Secrets / Failure</span>
+    </div>
   </main>
   <script>
     (function () {

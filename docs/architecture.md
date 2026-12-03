@@ -84,7 +84,7 @@ sequenceDiagram
       Next-->>Broker: 200 QuoteResponse (Cache-Control: no-store)
     else Non-transient 4xx (e.g. 401 bad key)
       Vendor-->>BFF: 401 UNAUTHORIZED
-      BFF-->>Next: 502 UPSTREAM_ERROR (no retry; cause logged server-side)
+      BFF-->>Next: 502 UPSTREAM_ERROR (no retry, cause logged server-side)
       Next-->>Broker: 502 UPSTREAM_ERROR + requestId
     end
   end
@@ -96,8 +96,8 @@ sequenceDiagram
 flowchart TB
   User["Broker Browser"] -->|"HTTPS :443 (TLS 1.3)\nHTTP :80 -> 301"| ALB["Public ALB\ndrop_invalid_header_fields=true"]
   subgraph Task["ECS Fargate Task (Private Subnets, 2+ AZs, autoscale 2..4)"]
-    FE["Next.js Standalone (:3000)\nUSER nextjs · readonlyRootFilesystem\ndependsOn bff HEALTHY"]
-    PY["Python FastAPI BFF (:8000)\nUSER appuser · readonlyRootFilesystem\nLOG_FORMAT=emf · stopTimeout=15s"]
+    FE["Next.js Standalone (:3000)\nUSER 1001:1001 · readonlyRootFilesystem\ndependsOn bff HEALTHY"]
+    PY["Python FastAPI BFF (:8000)\nUSER 10001:10001 · readonlyRootFilesystem\nLOG_FORMAT=emf · stopTimeout=15s"]
     FE -->|"127.0.0.1:8000\n(<0.2ms loopback)"| PY
   end
   ALB -->|"HTTP :3000"| FE

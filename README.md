@@ -80,10 +80,10 @@ Run `git log --oneline --reverse` to inspect each verifiable stage in order:
 1. **Designs & architecture** — diagrams, interactive HTML viewer, ADRs, and operations runbook.
 2. **Contract (API)** — canonical OpenAPI 3.1.0 spec (`contracts/openapi.yaml`), `openapi-typescript` frontend types, Pydantic v2 models, and Zod 4 validators.
 3. **Stubs, servers & mocks** — compilable FastAPI BFF/vendor stubs and Next.js proxy/UI stubs (`mypy`, `ruff`, `tsc` green).
-4. **Tests (TDD RED)** — 15 backend pytest modules and 12 frontend Vitest suites written before implementation (proven failing against stubs).
+4. **Tests (TDD RED)** — 15 backend pytest modules and 13 frontend Vitest suites written before implementation (proven failing against stubs).
 5. **Implementation (TDD GREEN)** — full Python FastAPI BFF, mock vendor, and Next.js frontend passing **172 backend + 107 frontend tests** at **≥95 %** coverage.
 6. **Test validation & CI/CD** — Playwright E2E, multi-stage non-root Dockerfiles, 3-service compose, co-located AWS ECS Fargate Terraform, AI guardrails, 8-mutant cross-stack gate, CodeQL, and SHA-pinned Actions.
-7. **Bug fixes & doc polish** — test-count & contract-reference fixes, ADR-006, and ELI5 / ADHD-friendly documentation.
+7. **Bug fixes & doc polish** — container CVE/UID hardening, live CI/CodeQL/gitleaks fixes, diagram fixes, ADR-006, and ELI5 / ADHD-friendly documentation.
 
 ## Quality and production bar
 
@@ -91,7 +91,7 @@ Run `git log --oneline --reverse` to inspect each verifiable stage in order:
 |---|---|
 | **Python backend (`backend/`)** | **172 passed** (`1` Linux-only SIGTERM test skipped on Windows), **99.04 % lines / 95.28 % branches / 98.35 % combined** (`--cov-fail-under=95`), `ruff` + strict `mypy` clean, `pip-audit` **0 vulnerabilities** |
 | **Next.js frontend (`frontend/`)** | **107 passed**, **100 % lines / 100 % statements / 100 % functions / 98.78 % branches** (95 % gate), ESLint + `tsc --noEmit` + Next.js 16.5.0 build pass, `npm audit` **0 vulnerabilities**, **3/3 Playwright Chromium E2E** |
-| **Containers & live E2E** | Both multi-stage non-root images built (`uid=10001(appuser)` & `uid=100(nextjs)`), `hadolint` clean, live 3-container quote verified end to end |
+| **Containers & live E2E** | Both multi-stage non-root images built (`uid=10001(appuser)` & `uid=1001(nextjs)`), `hadolint` clean, 0 HIGH/CRITICAL Trivy image CVEs, live 3-container quote verified end to end |
 | **Contract-first & AI CI gates** | Canonical OpenAPI 3.1 contract (`contracts/openapi.yaml`) drives `frontend/src/generated/openapi.ts` + FastAPI/Pydantic parity tests, `scripts/guardrails.py` (codegen drift, zero suppressions/stubs/skipped tests, browser secret-boundary), `scripts/mutation_gate.py` (**8/8** cross-stack mutants killed), and SHA-pinned **CodeQL** (`python` + `javascript-typescript`) |
 | **CI/CD & AWS Terraform** | SHA-pinned GitHub Actions (`ci.yml`, `codeql.yml`, `release.yml`, `actionlint` clean), Dependabot (`uv`, `npm`, `docker`, `github-actions`), AWS ECS Fargate co-located task Terraform under `infra/` (`terraform fmt/validate` + `trivy config/fs` **0 HIGH/CRITICAL**) |
 
