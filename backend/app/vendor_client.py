@@ -131,98 +131,101 @@ class VendorClient:
         last_message = "Vendor unavailable"
         last_retry_after: int | None = None
         pending_retry_after: int | None = None
+        breaker_settled = False
 
-        for attempt in range(1, self._max_retries + 2):
-            if attempt > 1:
-                delay_s = self._next_delay_s(attempt, pending_retry_after)
-                pending_retry_after = None
-                if (self._clock() - start) + delay_s >= self._budget_s:
+        try:
+            for attempt in range(1, self._max_retries + 2):
+                if attempt > 1:
+                    delay_s = self._next_delay_s(attempt, pending_retry_after)
+                    pending_retry_after = None
+                    if (self._clock() - start) + delay_s >= self._budget_s:
+                        break
+                    await self._sleep(delay_s)
+
+                remaining_s = self._budget_s - (self._clock() - start)
+                if remaining_s <= 0:
                     break
-                await self._sleep(delay_s)
 
-            remaining_s = self._budget_s - (self._clock() - start)
-            if remaining_s <= 0:
-                break
-
-            attempts = attempt
-            attempt_timeout = min(self._timeout_s, remaining_s)
-            try:
-                async with (
-                    asyncio.timeout(attempt_timeout),
-                    self._client.stream(
-                        "POST",
-                        self._quote_url,
-                        headers=headers,
-                        content=body_bytes,
-                        timeout=attempt_timeout,
-                    ) as res,
-                ):
-                    status = res.status_code
-                    if 200 <= status < 300:
-                        raw = await res.aread()
-                        try:
-                            quote = _parse_quote_bytes(raw)
-                        except VendorError as bad_err:
+                attempts = attempt
+                attempt_timeout = min(self._timeout_s, remaining_s)
+                try:
+                    async with (
+                        asyncio.timeout(attempt_timeout),
+                        self._client.stream(
+                            "POST",
+                            self._quote_url,
+                            headers=headers,
+                            content=body_bytes,
+                            timeout=attempt_timeout,
+                        ) as res,
+                    ):
+                        status = res.status_code
+                        if 200 <= status < 300:
+                            raw = await res.aread()
+                            try:
+                                quote = _parse_quote_bytes(raw)
+                            except VendorError as bad_err:
+                                raise VendorError(
+                                    "bad_response",
+                                    str(bad_err),
+                                    attempts=attempts,
+                                    duration_ms=int((self._clock() - start) * 1000),
+                                ) from None
                             if self._breaker is not None:
-                                self._breaker.release_probe()
-                            raise VendorError(
-                                "bad_response",
-                                str(bad_err),
+                                self._breaker.record_success()
+                            breaker_settled = True
+                            return VendorCallResult(
+                                quote=quote,
                                 attempts=attempts,
                                 duration_ms=int((self._clock() - start) * 1000),
-                            ) from None
-                        if self._breaker is not None:
-                            self._breaker.record_success()
-                        return VendorCallResult(
-                            quote=quote,
+                                failures=attempts - 1,
+                            )
+
+                        if status in RETRYABLE_STATUSES:
+                            all_timeouts = False
+                            last_message = f"Vendor returned {status}"
+                            if status in RETRY_AFTER_STATUSES:
+                                parsed_ra = _parse_retry_after(res.headers.get("retry-after"))
+                                pending_retry_after = parsed_ra
+                                last_retry_after = (
+                                    min(parsed_ra, int(MAX_RETRY_AFTER_S))
+                                    if parsed_ra is not None
+                                    else None
+                                )
+                            continue
+
+                        # Non-retryable 4xx: never retry, and do not trip the circuit breaker.
+                        raise VendorError(
+                            "rejected",
+                            f"Vendor returned {status}",
                             attempts=attempts,
                             duration_ms=int((self._clock() - start) * 1000),
-                            failures=attempts - 1,
                         )
+                except (httpx.TimeoutException, TimeoutError):
+                    last_message = f"No response within {int(self._timeout_s * 1000)}ms"
+                    continue
+                except httpx.HTTPError as exc:
+                    all_timeouts = False
+                    last_message = f"Network error: {exc}"
+                    continue
 
-                    if status in RETRYABLE_STATUSES:
-                        all_timeouts = False
-                        last_message = f"Vendor returned {status}"
-                        if status in RETRY_AFTER_STATUSES:
-                            parsed_ra = _parse_retry_after(res.headers.get("retry-after"))
-                            pending_retry_after = parsed_ra
-                            last_retry_after = (
-                                min(parsed_ra, int(MAX_RETRY_AFTER_S))
-                                if parsed_ra is not None
-                                else None
-                            )
-                        continue
+            if self._breaker is not None:
+                self._breaker.record_failure()
+            breaker_settled = True
 
-                    # Non-retryable 4xx: never retry, and do not trip the circuit breaker.
-                    if self._breaker is not None:
-                        self._breaker.release_probe()
-                    raise VendorError(
-                        "rejected",
-                        f"Vendor returned {status}",
-                        attempts=attempts,
-                        duration_ms=int((self._clock() - start) * 1000),
-                    )
-            except (httpx.TimeoutException, TimeoutError):
-                last_message = f"No response within {int(self._timeout_s * 1000)}ms"
-                continue
-            except httpx.HTTPError as exc:
-                all_timeouts = False
-                last_message = f"Network error: {exc}"
-                continue
-
-        if self._breaker is not None:
-            self._breaker.record_failure()
-
-        final_kind: VendorFailureKind = (
-            "timeout" if all_timeouts and attempts > 0 else "unavailable"
-        )
-        raise VendorError(
-            final_kind,
-            last_message,
-            retry_after=last_retry_after if final_kind == "unavailable" else None,
-            attempts=attempts,
-            duration_ms=int((self._clock() - start) * 1000),
-        )
+            final_kind: VendorFailureKind = (
+                "timeout" if all_timeouts and attempts > 0 else "unavailable"
+            )
+            raise VendorError(
+                final_kind,
+                last_message,
+                retry_after=last_retry_after if final_kind == "unavailable" else None,
+                attempts=attempts,
+                duration_ms=int((self._clock() - start) * 1000),
+            )
+        finally:
+            if not breaker_settled and self._breaker is not None:
+                self._breaker.release_probe()
 
     async def check_health(self) -> bool:
         """Probe vendor /healthz with our api-key without throwing."""

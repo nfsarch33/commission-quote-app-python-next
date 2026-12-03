@@ -52,8 +52,8 @@ class CircuitBreaker:
         # HALF_OPEN: admit only the single active probe.
         if self._probe_in_flight:
             return 1
-        self._probe_in_flight = True  # pragma: no cover - defensive guard
-        return None  # pragma: no cover
+        self._probe_in_flight = True
+        return None
 
     def record_success(self) -> None:
         self._consecutive_failures = 0
@@ -73,8 +73,6 @@ class CircuitBreaker:
             self._opened_at = self._clock()
 
     def release_probe(self) -> None:
-        """Release a half-open probe when the upstream answered with a non-breaker error."""
+        """Release the half-open probe slot without closing or re-opening the breaker."""
         if self._state is BreakerState.HALF_OPEN:
-            self._state = BreakerState.CLOSED
-            self._consecutive_failures = 0
             self._probe_in_flight = False

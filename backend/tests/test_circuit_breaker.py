@@ -94,5 +94,5 @@ class TestCircuitBreaker:
         assert breaker.state is BreakerState.HALF_OPEN
 
         breaker.release_probe()
-        assert breaker.state is BreakerState.CLOSED
+        assert breaker.state is BreakerState.HALF_OPEN
         assert breaker.allow_request() is None

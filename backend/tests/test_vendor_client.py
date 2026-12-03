@@ -570,3 +570,52 @@ class TestVendorClient:
 
         assert exc_info.value.kind == "timeout"
         assert breaker.allow_request() is not None
+
+    async def test_half_open_probe_released_on_cancellation_and_unexpected_exception(self) -> None:
+        import asyncio
+
+        clock = _FakeClock()
+        breaker = CircuitBreaker(failure_threshold=1, open_ms=5_000, clock=clock)
+        breaker.record_failure()
+        clock.advance(5.0)
+
+        call_num = 0
+
+        def handler(_request: httpx.Request) -> httpx.Response:
+            nonlocal call_num
+            call_num += 1
+            if call_num == 1:
+                raise asyncio.CancelledError("caller disconnected during probe")
+            if call_num == 2:
+                raise RuntimeError("unexpected transport crash")
+            return httpx.Response(
+                200,
+                json={
+                    "quoteId": "q-after-cancel",
+                    "commissionRate": 0.0065,
+                    "totalCommission": 650,
+                },
+            )
+
+        client = VendorClient(
+            base_url="http://vendor.test",
+            api_key="vendor-secret-key-16",
+            timeout_ms=1000,
+            max_retries=0,
+            total_budget_ms=5000,
+            breaker=breaker,
+            transport=httpx.MockTransport(handler),
+            clock=clock,
+        )
+        try:
+            with pytest.raises(asyncio.CancelledError):
+                await client.get_quote(VALID_REQ, request_id="r-probe-cancel")
+
+            with pytest.raises(RuntimeError, match="unexpected transport crash"):
+                await client.get_quote(VALID_REQ, request_id="r-probe-crash")
+
+            # Next caller must be admitted as probe and recover instead of getting stuck 503.
+            result = await client.get_quote(VALID_REQ, request_id="r-probe-recover")
+            assert result.quote.quote_id == "q-after-cancel"
+        finally:
+            await client.aclose()
