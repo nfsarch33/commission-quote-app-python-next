@@ -528,3 +528,45 @@ class TestVendorClient:
             await client_nan.aclose()
         assert exc_nan.value.kind == "bad_response"
         assert breaker.allow_request() is None
+
+    async def test_slow_drip_body_enforces_total_attempt_timeout_and_records_failure(self) -> None:
+        import asyncio
+
+        class _SlowDripStream(httpx.AsyncByteStream):
+            async def __aiter__(self) -> AsyncIterator[bytes]:
+                for chunk in (
+                    b'{"quoteId":"q-drip",',
+                    b'"commissionRate":0.0065,',
+                    b'"totalCommission":',
+                    b"3250.0}",
+                ):
+                    await asyncio.sleep(0.04)
+                    yield chunk
+
+        class _SlowDripTransport(httpx.AsyncBaseTransport):
+            async def handle_async_request(self, request: httpx.Request) -> httpx.Response:
+                _ = request
+                return httpx.Response(
+                    200,
+                    headers={"content-type": "application/json"},
+                    stream=_SlowDripStream(),
+                )
+
+        breaker = CircuitBreaker(failure_threshold=1, open_ms=10_000)
+        client = VendorClient(
+            base_url="http://vendor.test",
+            api_key="vendor-secret-key-16",
+            timeout_ms=70,
+            max_retries=0,
+            total_budget_ms=500,
+            breaker=breaker,
+            transport=_SlowDripTransport(),
+        )
+        try:
+            with pytest.raises(VendorError) as exc_info:
+                await client.get_quote(VALID_REQ, request_id="r-slow-drip")
+        finally:
+            await client.aclose()
+
+        assert exc_info.value.kind == "timeout"
+        assert breaker.allow_request() is not None

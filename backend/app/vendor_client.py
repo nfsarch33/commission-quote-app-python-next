@@ -147,13 +147,16 @@ class VendorClient:
             attempts = attempt
             attempt_timeout = min(self._timeout_s, remaining_s)
             try:
-                async with self._client.stream(
-                    "POST",
-                    self._quote_url,
-                    headers=headers,
-                    content=body_bytes,
-                    timeout=attempt_timeout,
-                ) as res:
+                async with (
+                    asyncio.timeout(attempt_timeout),
+                    self._client.stream(
+                        "POST",
+                        self._quote_url,
+                        headers=headers,
+                        content=body_bytes,
+                        timeout=attempt_timeout,
+                    ) as res,
+                ):
                     status = res.status_code
                     if 200 <= status < 300:
                         raw = await res.aread()
@@ -199,7 +202,7 @@ class VendorClient:
                         attempts=attempts,
                         duration_ms=int((self._clock() - start) * 1000),
                     )
-            except httpx.TimeoutException:
+            except (httpx.TimeoutException, TimeoutError):
                 last_message = f"No response within {int(self._timeout_s * 1000)}ms"
                 continue
             except httpx.HTTPError as exc:
