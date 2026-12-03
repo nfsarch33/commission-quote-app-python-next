@@ -1,9 +1,11 @@
 # Architecture Decision Records (Python FastAPI + Next.js)
 
+> **TL;DR (index):** Runtime Next.js proxy (001), single-layer Python BFF resilience (002), lazy `boto3` Secrets Manager (003), co-located ECS Fargate task (004), bounded EMF cardinality (005), and OpenAPI 3.1 contract-first + cross-stack AI CI gates (006).
+
 ## ADR-001: Runtime Next.js Route Handler instead of build-time `rewrites()`
 
 - **Context:** Next.js `rewrites()` evaluates destination URLs at build/config time, which forces rebuilding container images per environment and provides no unified JSON error envelope when the backend is unreachable.
-- **Decision:** Proxy `POST /api/quotes` through a dynamic App Router Route Handler (`frontend/src/app/api/quotes/route.ts`) reading `BACKEND_BASE_URL` at runtime, enforcing `redirect: "error"` and a 15 s timeout, forwarding `x-request-id`/`traceparent`, and returning the exact `CONTRACT-v2` JSON error shape on network/timeout failure.
+- **Decision:** Proxy `POST /api/quotes` through a dynamic App Router Route Handler (`frontend/src/app/api/quotes/route.ts`) reading `BACKEND_BASE_URL` at runtime, enforcing `redirect: "error"` and a 15 s timeout, forwarding `x-request-id`/`traceparent`, and returning the exact `contracts/openapi.yaml` JSON error shape on network/timeout failure.
 - **Consequences:** One immutable frontend image promotes cleanly from staging to production; proxy behaviour is 100 % unit-tested in Vitest.
 
 ## ADR-002: Keep all vendor credentials and resilience policy in the Python FastAPI BFF
@@ -29,3 +31,9 @@
 - **Context:** Emitting raw request paths as CloudWatch EMF dimensions turns 404 scanners into unbounded custom metric bills.
 - **Decision:** Keep EMF dimensions strictly low-cardinality (`Service=bff`) and bound route labels in access logs to matched templates.
 - **Consequences:** Predictable CloudWatch billing with accurate M-of-N alarms on failure rate and `p95` latency.
+
+## ADR-006: OpenAPI 3.1 contract-first cross-language parity and AI-coding CI gates
+
+- **Context:** A polyglot Python + TypeScript stack easily drifts between Pydantic models and Zod schemas, and AI-assisted edits can introduce suppressed checks (`# type: ignore`, `@ts-ignore`), skipped tests, leaked secrets in `.next/static`, or weak assertions.
+- **Decision:** Make `contracts/openapi.yaml` (OpenAPI 3.1.0) the canonical API spec, generate `frontend/src/generated/openapi.ts` via `openapi-typescript`, enforce live FastAPI `.openapi()` + Pydantic JSON Schema parity (`backend/tests/test_openapi_contract.py`) and frontend type/schema parity (`frontend/src/lib/contract.test.ts`), and gate CI on `scripts/guardrails.py` (codegen drift + anti-shortcut + built static asset secret scan), `scripts/mutation_gate.py` (8 cross-stack mutants: 4 backend + 4 frontend), and SHA-pinned CodeQL (`python` + `javascript-typescript`).
+- **Consequences:** Cross-language schema drift, accidental secret leaks, and tautological tests fail CI deterministically.

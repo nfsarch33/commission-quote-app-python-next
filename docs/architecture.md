@@ -1,6 +1,8 @@
 # Architecture (Python FastAPI + Next.js)
 
-> For an interactive offline viewer with path tracing and light/dark themes, open [`architecture.html`](architecture.html) in any browser.
+> **TL;DR (plain language):** Browser calls Next.js (`POST /api/quotes`) with zero secrets. Next.js proxies over internal loopback (`BACKEND_BASE_URL`) to the Python FastAPI BFF, which holds `VENDOR_API_KEY`, validates against `contracts/openapi.yaml` (Pydantic v2), retries safely with one `Idempotency-Key`, trips a circuit breaker after 5 straight failures, and emits CloudWatch EMF metrics.
+>
+> **Visual viewer:** open [`architecture.html`](architecture.html) in any browser for interactive path highlighting and light/dark themes.
 
 ## 1. System topology
 
@@ -43,6 +45,14 @@ flowchart LR
 ```
 
 ## 2. Quote request, retry, and idempotency sequence
+
+**Plain-language flow (5 steps):**
+
+1. Browser posts loan details to Next.js `/api/quotes` (no API key or vendor URL in the client).
+2. Next.js forwards the request at runtime to `BACKEND_BASE_URL` with `x-request-id` and `traceparent` (zero retries in Next.js).
+3. Python BFF validates with Pydantic v2, checks the circuit breaker, and mints **one** UUID v4 `Idempotency-Key`.
+4. Python calls the vendor (2 s per attempt, max 2 retries, 8 s budget); overlapping retries receive `409` and replay the identical `quoteId` (`200`).
+5. Python logs structured JSON + CloudWatch EMF metrics and returns the quote with `Cache-Control: no-store`.
 
 ```mermaid
 sequenceDiagram
