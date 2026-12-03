@@ -1,0 +1,16 @@
+node_modules/
+.next/
+out/
+coverage/
+playwright-report/
+test-results/
+*.tsbuildinfo
+next-env.d.ts
+.gitignore
+Dockerfile
+.dockerignore
+README.md
+e2e/
+.env
+.env.*
+!.env.example
